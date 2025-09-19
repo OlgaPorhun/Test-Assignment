@@ -1,202 +1,258 @@
-import React, { useEffect, useState } from "react";
-import Topbar from "./Topbar";
-import { Table } from "../../Components";
+import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link } from "react-router-dom";
-import { getClients, getEmployeeClients } from "../../redux/action/user";
-import { getClientsReducer, getUserReducer } from "../../redux/reducer/user";
-import { Tooltip, styled } from "@mui/material";
-import { PiDotsThreeOutlineThin, PiTrashLight } from "react-icons/pi";
-import { IoOpenOutline } from "react-icons/io5";
-import { CiEdit } from "react-icons/ci";
-import { Dropdown, Menu, MenuButton, MenuItem, menuItemClasses } from "@mui/base";
-import Filter from "./Filter";
-import User from "./User";
-import DeleteClient from "./Delete";
+import { getClients, createClient, updateClient, deleteClient } from "../../redux/action/client";
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Divider,
+  Slide,
+  IconButton,
+} from "@mui/material";
+import { PiXLight } from "react-icons/pi";
 
-const blue = {
-  100: "#DAECFF",
-  200: "#99CCF3",
-  400: "#3399FF",
-  500: "#007FFF",
-  600: "#0072E5",
-  900: "#003A75",
-};
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="down" ref={ref} {...props} />;
+});
 
-const grey = {
-  50: "#f6f8fa",
-  100: "#eaeef2",
-  200: "#d0d7de",
-  300: "#afb8c1",
-  400: "#8c959f",
-  500: "#6e7781",
-  600: "#57606a",
-  700: "#424a53",
-  800: "#32383f",
-  900: "#24292f",
-};
+const initialForm = { name: "", email: "", phone: "" };
 
-const StyledListbox = styled("ul")(
-  ({ theme }) => `
-      font-family: IBM Plex Sans, sans-serif;
-      font-size: 0.875rem;
-      box-sizing: border-box;
-      transition:all;
-      padding: 10px;
-      margin: 12px 0;
-      width: auto;
-      border-radius: 12px;
-      overflow: auto;
-      outline: 0px;
-      background: ${theme.palette.mode === "dark" ? grey[900] : "#fff"};
-      border: 1px solid ${theme.palette.mode === "dark" ? grey[700] : grey[200]};
-      color: ${theme.palette.mode === "dark" ? grey[300] : grey[900]};
-      box-shadow: 0px 4px 30px ${theme.palette.mode === "dark" ? grey[900] : grey[200]};
-      z-index: 1;
-      `
-);
+function ClientFormModal({ open, onClose, initialData, onSubmit, submitting, title }) {
+  const [data, setData] = useState(initialForm);
+  const [errors, setErrors] = useState({});
 
-const StyledMenuItem = styled(MenuItem)(
-  ({ theme }) => `
-      list-style: none;
-      padding: 8px;
-      border-radius: 8px;
-      cursor: pointer;
-      user-select: none;
-      &:last-of-type {
-        border-bottom: none;
-      }
-    
-      &.${menuItemClasses.focusVisible} {
-        outline: 3px solid ${theme.palette.mode === "dark" ? blue[600] : blue[200]};
-        background-color: ${theme.palette.mode === "dark" ? grey[800] : grey[100]};
-        color: ${theme.palette.mode === "dark" ? grey[300] : grey[900]};
-      }
-    
-      &.${menuItemClasses.disabled} {
-        color: ${theme.palette.mode === "dark" ? grey[700] : grey[400]};
-      }
-    
-      &:hover:not(.${menuItemClasses.disabled}) {
-        background-color: ${theme.palette.mode === "dark" ? grey[800] : grey[100]};
-        color: ${theme.palette.mode === "dark" ? grey[300] : grey[900]};
-      }
-      `
-);
+  useEffect(() => {
+    setData(initialData ? { ...initialForm, ...initialData } : initialForm);
+    setErrors({});
+  }, [initialData, open]);
+
+  const onChange = (field, value) => {
+    setData((p) => ({ ...p, [field]: value }));
+    setErrors((p) => {
+      if (!p[field]) return p;
+      const { [field]: _, ...rest } = p;
+      return rest;
+    });
+  };
+
+  const validate = useMemo(
+    () => (values) => {
+      const e = {};
+      if (!values.name?.trim()) e.name = "Name is required";
+
+      const email = values.email?.trim();
+      if (!email) e.email = "Email is required";
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Enter a valid email";
+
+      const phone = values.phone?.trim();
+      if (!phone) e.phone = "Phone is required";
+      else if (phone.replace(/\D/g, "").length < 7) e.phone = "Enter a valid phone";
+      return e;
+    },
+    []
+  );
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const v = validate(data);
+    setErrors(v);
+    if (Object.keys(v).length) return;
+
+    const clean = {
+      name: data.name.trim(),
+      email: data.email.trim(),
+      phone: data.phone.trim(),
+      _id: data._id,
+    };
+
+    onSubmit(clean);
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} TransitionComponent={Transition} keepMounted fullWidth maxWidth="sm">
+      <DialogTitle className="flex items-center justify-between">
+        <div className="text-sky-400 font-primary">{title}</div>
+        <IconButton onClick={onClose}><PiXLight className="text-[22px]" /></IconButton>
+      </DialogTitle>
+      <DialogContent>
+        <form onSubmit={handleSubmit}>
+          <div className="flex flex-col gap-2 p-3 text-gray-600 font-primary">
+            <Divider />
+            <div className="mt-4 grid gap-4">
+              <TextField
+                label="Name"
+                size="small"
+                fullWidth
+                autoFocus
+                value={data.name}
+                onChange={(e) => onChange("name", e.target.value)}
+                error={!!errors.name}
+                helperText={errors.name}
+              />
+              <TextField
+                label="Email"
+                size="small"
+                fullWidth
+                value={data.email}
+                onChange={(e) => onChange("email", e.target.value)}
+                error={!!errors.email}
+                helperText={errors.email}
+              />
+              <TextField
+                label="Phone"
+                size="small"
+                fullWidth
+                inputMode="tel"
+                value={data.phone}
+                onChange={(e) => onChange("phone", e.target.value)}
+                error={!!errors.phone}
+                helperText={errors.phone}
+              />
+            </div>
+          </div>
+          <DialogActions>
+            <button
+              type="button"
+              onClick={onClose}
+              className="bg-[#d7d7d7] px-4 py-2 rounded-lg text-gray-600 mt-2 hover:text-white hover:bg-[#6c757d] border-[2px] border-[#efeeee] hover:border-[#d7d7d7] transition-all"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="bg-primary-red px-4 py-2 rounded-lg text-white mt-2 hover:bg-red-400"
+              disabled={submitting}
+            >
+              {submitting ? "Saving..." : "Save"}
+            </button>
+          </DialogActions>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 const Clients = () => {
-  ////////////////////////////////////// VARIABLES /////////////////////////////////////
   const dispatch = useDispatch();
-  const { clients, isFetching, error, loggedUser } = useSelector((state) => state.user);
-  const columns = [
-    {
-      field: "uid",
-      headerName: "ID",
-      width: 70,
-      headerClassName: "super-app-theme--header",
-      renderCell: (params) => (
-        <Tooltip title={""}>
-          <span className="font-primary capitalize">{params.row.uid}</span>
-        </Tooltip>
-      ),
-    },
-    {
-      headerClassName: "super-app-theme--header",
-      field: "Client Name",
-      headerName: "Client Name",
-      width: "200",
-      renderCell: (params) => (
-        <div className="capitalize text-[#20aee3] font-primary hover:text-[#007bff] cursor-pointer font-light">
-          {params.row.firstName} {params.row.lastName}
-        </div>
-      ),
-    },
-    {
-      field: "username",
-      headerName: "Client Username",
-      headerClassName: "super-app-theme--header",
-      width: "200",
-      renderCell: (params) => <div className="capitalize font-primary">{params.row.username}</div>,
-    },
-    {
-      field: "phone",
-      headerName: "Phone",
-      headerClassName: "super-app-theme--header",
-      width: "150",
-      renderCell: (params) => <div className="font-primary">{params.row.phone}</div>,
-    },
-    {
-      field: "email",
-      headerName: "Email",
-      headerClassName: "super-app-theme--header",
-      width: "220",
-      renderCell: (params) => <div className="font-primary">{params.row?.email}</div>,
-    },
-    {
-      field: "action",
-      headerName: "Action",
-      width: 180,
-      headerClassName: "super-app-theme--header",
-      renderCell: (params) => (
-        <div className="flex gap-[10px]">
-          {
-            loggedUser?.role != 'employee' &&
-            <Tooltip placement="top" title="Delete" arrow>
-              {" "}
-              <PiTrashLight
-                onClick={() => handleOpenDeleteModal(params.row._id)}
-                className="cursor-pointer text-red-500 text-[23px] hover:text-red-400"
-              />
-            </Tooltip>
-          }
-        </div>
-      ),
-    },
-  ];
+  const { list, loading, error, creating, updating, deleting } = useSelector((s) => s.client);
 
-  ////////////////////////////////////// STATES ////////////////////////////////////////
-  const [openEditModal, setOpenEditModal] = useState(false);
-  const [openDeleteModal, setOpenDeleteModal] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState("");
-  const [openFilters, setOpenFilters] = useState("");
-  const [openUser, setOpenUser] = useState(false);
+  const [openCreate, setOpenCreate] = useState(false);
+  const [openEdit, setOpenEdit] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
-  ////////////////////////////////////// USE EFFECTS ////////////////////////////////////
   useEffect(() => {
-    loggedUser.role == 'employee'
-      ?
-      dispatch(getEmployeeClients())
-      :
-      dispatch(getClients());
-  }, []);
+    dispatch(getClients());
+  }, [dispatch]);
 
-  ////////////////////////////////////// FUNCTIONS //////////////////////////////////////////
-  const handleClickOpen = () => {
-    setOpenUser(true);
+  useEffect(() => {
+    if (!deleting) setDeletingId(null);
+  }, [deleting]);
+
+  const handleCreate = (formData) => {
+    dispatch(createClient(formData));
+    setOpenCreate(false);
   };
-  const handleOpenEditModal = (employee) => {
-    dispatch(getUserReducer(employee));
-    setOpenEditModal(true);
+
+  const handleEdit = (formData) => {
+    if (!selected?._id) return;
+    dispatch(updateClient(selected._id, formData));
+    setOpenEdit(false);
+    setSelected(null);
   };
-  const handleOpenDeleteModal = (userId) => {
-    setSelectedUserId(userId);
-    setOpenDeleteModal(true);
+
+  const handleDelete = (id) => {
+    if (!id) return;
+    if (!window.confirm("Delete this client?")) return;
+    setDeletingId(id);
+    dispatch(deleteClient(id));
   };
 
   return (
     <div className="w-full">
+      <div className="flex justify-between items-center mb-4">
+        <h1 className="text-primary-blue text-[28px] font-semibold">Clients</h1>
+        <button
+          type="button"
+          onClick={() => setOpenCreate(true)}
+          className="bg-primary-red text-white px-4 py-2 rounded-lg hover:bg-red-400"
+        >
+          Add Client
+        </button>
+      </div>
 
-      <DeleteClient open={openDeleteModal} setOpen={setOpenDeleteModal} userId={selectedUserId} />
-      <Filter open={openFilters} setOpen={setOpenFilters} />
-      <User open={openUser} setOpen={setOpenUser} />
+      {loading && <div className="p-3">Loading...</div>}
+      {error && <div className="p-3 text-red-500">Error: {error}</div>}
 
-      <Topbar />
-      <Table
-        rows={clients}
-        columns={columns}
-        isFetching={isFetching}
-        error={error}
-        rowsPerPage={10}
+      <div className="overflow-auto border rounded-lg bg-white">
+        <table className="min-w-[700px] w-full" aria-label="clients table">
+          <thead>
+            <tr className="bg-gray-50 text-left text-gray-600">
+              <th className="p-3">Name</th>
+              <th className="p-3">Email</th>
+              <th className="p-3">Phone</th>
+              <th className="p-3 w-[220px]">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((c) => (
+              <tr key={c._id || c.id || c.email} className="border-t">
+                <td className="p-3">{c.name}</td>
+                <td className="p-3">{c.email}</td>
+                <td className="p-3">{c.phone}</td>
+                <td className="p-3 flex gap-2">
+                  <button
+                    type="button"
+                    className="px-3 py-1 rounded bg-blue-500 text-white hover:bg-blue-400"
+                    onClick={() => {
+                      setSelected(c);
+                      setOpenEdit(true);
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="px-3 py-1 rounded bg-gray-200 hover:bg-gray-300 disabled:opacity-60"
+                    onClick={() => handleDelete(c._id)}
+                    disabled={deleting && deletingId === c._id}
+                  >
+                    {deleting && deletingId === c._id ? "Deleting..." : "Delete"}
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {list.length === 0 && !loading && (
+              <tr>
+                <td colSpan={4} className="p-4 text-gray-500">
+                  No clients yet
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <ClientFormModal
+        open={openCreate}
+        onClose={() => setOpenCreate(false)}
+        initialData={null}
+        onSubmit={handleCreate}
+        submitting={creating}
+        title="Add Client"
+      />
+      <ClientFormModal
+        open={openEdit}
+        onClose={() => {
+          setOpenEdit(false);
+          setSelected(null);
+        }}
+        initialData={selected}
+        onSubmit={handleEdit}
+        submitting={updating}
+        title="Edit Client"
       />
     </div>
   );
