@@ -2,40 +2,37 @@ import React, { memo, useEffect, useState } from "react";
 import Topbar from "./Topbar";
 import { Table } from "../../Components";
 import { useDispatch, useSelector } from "react-redux";
-import { Link } from "react-router-dom";
 import { getEmployees } from "../../redux/action/user";
 import DeleteEmployee from "./Delete";
 import EditEmployee from "./Edit";
 import { getEmployeesReducer, getUserReducer } from "../../redux/reducer/user";
-import { IconButton, Tooltip } from "@mui/material";
-import { DeleteOutline, EditOutlined } from "@mui/icons-material";
+import { Tooltip } from "@mui/material";
 import { PiTrashLight } from "react-icons/pi";
-import { IoOpenOutline } from "react-icons/io5";
 import { CiEdit } from "react-icons/ci";
 import Filter from "./Filter";
 import User from "./User";
 
 const Employees = memo(() => {
-  /////////////////////////////////////// VARIABLES ////////////////////////////////////////
   const dispatch = useDispatch();
   const { employees, allEmployees, isFetching, error } = useSelector((state) => state.user);
+
   const columns = [
     {
-      field: "uid",
+      field: "id",
       headerName: "ID",
-      width: 120,
+      width: 140,
       headerClassName: "super-app-theme--header",
       renderCell: (params) => (
-        <Tooltip title={""}>
-          <span className="font-primary capitalize">{params.row.uid}</span>
+        <Tooltip title="">
+          <span className="font-primary">{params.row.uid ?? params.row._id}</span>
         </Tooltip>
       ),
     },
     {
-      field: "Employee Name",
+      field: "fullName",
       headerName: "Employee Name",
       headerClassName: "super-app-theme--header",
-      width: 220,
+      width: 240,
       renderCell: (params) => (
         <div className="text-[#20aee3] capitalize font-primary font-light">
           {params.row.firstName} {params.row.lastName}
@@ -47,18 +44,13 @@ const Employees = memo(() => {
       headerName: "Username",
       headerClassName: "super-app-theme--header",
       width: 200,
-      renderCell: (params) => (
-        <div className="font-primary capitalize">
-          {params.row.username}
-        </div>
-      ),
+      renderCell: (params) => <div className="font-primary capitalize">{params.row.username}</div>,
     },
-
     {
       field: "email",
       headerName: "Email",
       headerClassName: "super-app-theme--header",
-      width: 200,
+      width: 220,
       renderCell: (params) => (
         <div className="text-[#20aee3] font-primary font-light">{params.row.email}</div>
       ),
@@ -78,14 +70,12 @@ const Employees = memo(() => {
       renderCell: (params) => (
         <div className="flex gap-[10px]">
           <Tooltip placement="top" title="Delete" arrow>
-            {" "}
             <PiTrashLight
               onClick={() => handleOpenDeleteModal(params.row._id)}
               className="cursor-pointer text-red-500 text-[23px] hover:text-red-400"
             />
           </Tooltip>
           <Tooltip placement="top" title="Edit" arrow>
-            {" "}
             <CiEdit
               onClick={() => handleOpenEditModal(params.row)}
               className="cursor-pointer text-green-500 text-[23px] hover:text-green-600"
@@ -96,37 +86,37 @@ const Employees = memo(() => {
     },
   ];
 
-  /////////////////////////////////////// STATES ////////////////////////////////////////
   const [openEditModal, setOpenEditModal] = useState(false);
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState("");
-  const [openFilters, setOpenFilters] = useState("");
-  const [openView, setOpenViewk] = useState(false);
+  const [openFilters, setOpenFilters] = useState(false);
+  const [openView, setOpenView] = useState(false);
   const [isFiltered, setIsFiltered] = useState(false);
 
-  /////////////////////////////////////// USE EFFECTS ////////////////////////////////////
   useEffect(() => {
-    if (employees.length === 0) {
+    if (!employees || employees.length === 0) {
       dispatch(getEmployees());
     }
-  }, []);
+  }, [dispatch, employees]);
+
   useEffect(() => {
-    if (!isFiltered) {
+    if (!isFiltered && allEmployees) {
       dispatch(getEmployeesReducer(allEmployees));
     }
-  }, [isFiltered]);
+  }, [dispatch, isFiltered, allEmployees]);
 
-  /////////////////////////////////////// FUNCTIONS /////////////////////////////////////
-  const hanldeOpenViewModal = (taskId) => {
-    setSelectedUserId(taskId);
-    setOpenViewk(true);
+  const handleOpenViewModal = (userId) => {
+    setSelectedUserId(userId);
+    setOpenView(true);
   };
+
   const handleOpenEditModal = (employee) => {
     dispatch(getUserReducer(employee));
     setOpenEditModal(true);
   };
-  const handleOpenDeleteModal = (taskId) => {
-    setSelectedUserId(taskId);
+
+  const handleOpenDeleteModal = (userId) => {
+    setSelectedUserId(userId);
     setOpenDeleteModal(true);
   };
 
@@ -134,7 +124,7 @@ const Employees = memo(() => {
     <div className="w-full">
       <EditEmployee open={openEditModal} setOpen={setOpenEditModal} />
       <DeleteEmployee open={openDeleteModal} setOpen={setOpenDeleteModal} userId={selectedUserId} />
-      <User open={openView} setOpen={setOpenViewk} />
+      <User open={openView} setOpen={setOpenView} />
 
       <Topbar
         openFilters={openFilters}
